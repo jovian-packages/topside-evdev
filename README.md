@@ -1,61 +1,60 @@
-# jovian/venusian-evdev
+# jovian/topside-evdev
 
-Game pads from Linux evdev for Venusian Surface's HumanInput: the `evdev` pad source. It reads pads with no window, display or toolkit session, so a headless Pi reads its DualSense over SSH.
+Linux's input nodes for Venusian Topside's Input: the `evdev` input driver. It reads the machine's own keyboards, mice and game controllers through libevdev, with no window, display or session, so an application drawing straight to a framebuffer or a panel has its keys, its mouse and its pads.
 
 ## Requirements
 
-- Linux, PHP 8.4+, ext-posi 0.11.
-- The user in the `input` group (`sudo usermod -aG input $USER`, then log in again). A node the user may not open is reported, naming the node and the group.
+- Linux, PHP 8.4+.
+- [ext-evdev](https://github.com/php-io-extensions/evdev) 0.11 (libevdev 1.13) and [ext-posi](https://github.com/php-io-extensions/posi) 0.11.
+- Read access to `/dev/input/event*`: the user in the `input` group (`sudo usermod -aG input $USER`, then log in again). A node the user may not open is logged once, naming the node and the group.
 
 ## Install
 
 ```bash
-composer require jovian/venusian-evdev
+composer require jovian/topside-evdev
 ```
 
-The provider registers `evdev` with HumanInput. Surface's `human-input.pads.linux` names it by default.
+The provider adds `evdev` to topside's `InputManager`. Name it for the devices it reads in `config/input.php`:
+
+```php
+'keyboard' => ['default' => 'evdev'],
+'pointer' => ['default' => 'evdev'],
+'gamepads' => ['default' => 'evdev'],
+```
 
 ## Usage
 
-In a sketch's loop:
+Nothing changes in application code:
 
 ```php
-use Surface\Contracts\HumanInput\GamepadButton;
-use Surface\HumanInput\MagicAliases\HumanInput;
+use Surface\Input\Input;
+use Surface\Contracts\Input\Key;
+use Surface\Contracts\Input\GamepadAxis;
 
-foreach (HumanInput::gameControllers() as $id => $pad) {          // 'evdev-event4' => DualSense
-    $this->x += 2 * $pad->leftStick()['x'];
-    if ($pad->isPressed(GamepadButton::SOUTH)) { $this->jump(); }
+Input::watchMachine();                                   // an output with no window
+
+if (Input::keyboard()?->held(Key::KEY_W)) { $this->forward(); }
+
+foreach (Input::gamepads() as $pad) {                     // 'evdev-event4' => a DualSense
+    $this->steer($pad->axis(GamepadAxis::LEFT_X));
 }
 ```
 
-A script with no loop and no window:
-
-```php
-$input = app('human-input');
-while (true) {
-    $input->poll();
-    foreach ($input->gameControllers() as $id => $pad) {
-        echo $id, ' ', json_encode($pad->leftStick()), PHP_EOL;
-    }
-    usleep(16_000);
-}
-```
-
-Plug and unplug mail: `input.gamepad.connected.<id>` and `input.gamepad.disconnected.<id>`.
+With a window, the window's own library reads its keys; naming `evdev` for a device there reads the machine's device, and the window hears it only while it has the focus.
 
 ## Behaviour
 
-- **Listing.** Nodes are listed at connect and every two seconds. Pads are found from sysfs (`BTN_SOUTH` in the key bits), so keyboard, touchpad and motion nodes are never opened.
-- **Buttons and axes.** Buttons are read by position. xpad (Xbox pads) sends X and Y by label, as `BTN_NORTH` and `BTN_WEST`, so on xpad they are swapped back: X is west, Y north, as on the sdl3 pad source. The sticks read −1…1 inside the node's `flat` deadzone. `ABS_Z`/`ABS_RZ` are the triggers (0…1) when the node has `ABS_RX`. The hat is the dpad.
-- **SYN_DROPPED.** Events up to the next report are dropped and the whole state is read again (`EVIOCGKEY`, `EVIOCGABS`).
-- **Unplug.** The pad is released (buttons up, axes centred) and reported disconnected. The next listing finds it again, under the same node name or a new one.
-- **Identity.** `hardwareId()` is the node's `uniq` (a Bluetooth pad's address).
-- **Player lights.** `setPlayerIndex($i)` lights hid-playstation's player LEDs in SDL's patterns where the user may write them, and does nothing otherwise.
+- **Sorting.** The nodes are listed when a device is first watched and every two seconds after. Each is sorted by the capabilities sysfs lists for it, before it is opened: `KEY_A` makes a keyboard, `REL_X` with `BTN_LEFT` a mouse, `BTN_SOUTH` a game controller. A node of a kind nothing watches is never opened, and one that stops being watched is closed.
+- **Reading.** An open node is a stream the event loop wakes on; nothing polls it. libevdev reads its events, and after the kernel dropped some, works out what changed from the device's state and hands that over as events.
+- **Keys.** A key is the kernel's code, named by `Key::fromLinux()`: the key's place, whatever the layout. Its modifiers are the ones libevdev holds down on that keyboard. The kernel has no layout, so there is no text.
+- **Mouse.** A mouse reports how far it moved, which becomes points one for one; topside starts the machine's pointer at the upper-left corner and holds it inside the bounds the application gives it. `REL_WHEEL` and `REL_HWHEEL` are notches; a wheel that also reports `REL_WHEEL_HI_RES` or `REL_HWHEEL_HI_RES` is read from those, in fractions of a notch. `BTN_SIDE` or `BTN_BACK` is back, `BTN_EXTRA` or `BTN_FORWARD` forward.
+- **Several keyboards and mice.** They are one to the machine: a key or button is held while any of them holds it, and let go when the last one lets go.
+- **Game controllers.** Read as the state libevdev holds: buttons by position, xpad's X and Y put back where they are; sticks −1 to 1 about their middle, 0 inside the node's own flat; `ABS_Z` and `ABS_RZ` are the triggers when the node has `ABS_RX`; the hat is the dpad. Ids are `evdev-<node>`.
+- **Unplugging.** A node gone is closed at its next read, after the keys and buttons it still held are let go; a controller is then reported gone.
 
 ## Testing
 
-See [.okf/runbooks/testing.md](.okf/runbooks/testing.md). No hardware needed: streams go through FIFOs.
+See [.okf/runbooks/testing.md](.okf/runbooks/testing.md). The test makes its own two keyboards, mouse and controller with uinput. They are real devices of the machine while it runs, so a desktop session there hears them too: its focused window is typed a shifted A and a held W, and its pointer moves, clicks the left button where it lands and scrolls one notch.
 
 ## License
 

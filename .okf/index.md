@@ -2,10 +2,14 @@
 okf_version: "0.2"
 ---
 
-# jovian/venusian-evdev
+# jovian/topside-evdev
 
-* [Pads](architecture/pads.md) - EvdevPadSource lists nodes from sysfs, opens pad nodes through ext-posi, drains them each poll, resyncs after SYN_DROPPED; EvdevPad maps one node.
+* [Driver](architecture/driver.md) - EvdevInput sorts Linux's input nodes by their sysfs capabilities, opens the kinds watched with ext-posi and libevdev, wakes on them through the loop, and reads keyboards, mice and game controllers.
 
 # Runbooks
 
-* [Testing](runbooks/testing.md) - FIFO streams and FakeProbe, no hardware; a workbench of path repositories; php84, zhp, the Pi.
+* [Testing](runbooks/testing.md) - uinput devices made by the test under sudo; a workbench with path repositories to topside and the framework; fnk and gamingpc.
+
+# Log
+
+* [log.md](log.md)

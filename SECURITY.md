@@ -21,7 +21,7 @@ weighed for the release line in development; before 1.0 there is no response-tim
 
 ## Security model
 
-- Input nodes are opened read-only and non-blocking; nothing is written to `/dev/input`. Access is the kernel's: the `input` group, or whatever the system grants.
-- The only files written are hid-playstation's player LED `brightness` files, and only where the user may write them.
-- Every ioctl buffer is sized by the request number it is passed with; struct sizes follow the PHP word size, as the kernel's do; a torn read tail is dropped, never unpacked.
-- Paths come from listing `/dev/input/event*` and `/sys/class/input/<node>`, never from input.
+- The package reads `/dev/input/event*` and the capability files under `/sys/class/input`. It writes nothing.
+- It opens only nodes of a kind something watches, read-only and non-blocking, and never grabs one: every other reader of a node still gets its events.
+- What a node reports is a person's keys, mouse and controllers. An application that names `evdev` reads them whether or not one of its windows has the focus; topside hands a window its keys only while it is focused, but the application itself sees the machine's keyboard. Name `evdev` only for an output that owns the machine's input, such as a framebuffer or a panel.
+- Access is the system's: the `input` group, or root.
