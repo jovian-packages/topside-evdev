@@ -8,7 +8,7 @@ okf_version: "0.2"
 
 # Runbooks
 
-* [Testing](runbooks/testing.md) - uinput devices made by the test under sudo; a workbench with path repositories to topside and the framework; fnk and gamingpc.
+* [Testing](runbooks/testing.md) - Run the virtual input suite in an isolated Linux workbench and verify the extensions and device permissions used by CI.
 
 # Log
 

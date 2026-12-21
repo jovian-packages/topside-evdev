@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Venusian is pre-1.0. No 0.x release receives security fixes or advisories; fixes land in the
+Venusian is pre-1.0. No 0.x release receives security fixes or advisories. Fixes land in the
 next release line. Security support starts with 1.0.
 
 | Version | Security fixes |
@@ -13,15 +13,14 @@ next release line. Security support starts with 1.0.
 
 Please don't open a public issue for a security problem.
 
-Report it privately through GitHub: the **Report a vulnerability** button on this repository's
-**Security** tab. If that isn't available, email **info@projectsaturnstudios.com**.
+Use **Report a vulnerability** on this repository's **Security** tab to report it privately. If that isn't available, email **info@projectsaturnstudios.com**.
 
 Include what you found, the affected version, and steps to reproduce. Reports are read and
-weighed for the release line in development; before 1.0 there is no response-time commitment.
+weighed for the release line in development. Before 1.0 there is no response-time commitment.
 
 ## Security model
 
-- The package reads `/dev/input/event*` and the capability files under `/sys/class/input`. It writes nothing.
-- It opens only nodes of a kind something watches, read-only and non-blocking, and never grabs one: every other reader of a node still gets its events.
-- What a node reports is a person's keys, mouse and controllers. An application that names `evdev` reads them whether or not one of its windows has the focus; topside hands a window its keys only while it is focused, but the application itself sees the machine's keyboard. Name `evdev` only for an output that owns the machine's input, such as a framebuffer or a panel.
-- Access is the system's: the `input` group, or root.
+- **Machine-wide input.** The driver can receive keystrokes, mouse actions and controller events regardless of which window has focus. Topside's focus rules govern delivery to a window. They do not restrict what the application can read. Avoid logging raw input or including personal keystrokes in reports.
+- **Device access.** The driver reads capabilities under `/sys/class/input` and opens watched kinds of `/dev/input/event*` nodes read-only and non-blocking. It never grabs a device exclusively. Prefer device-specific permissions. Membership in the system's `input` group can expose other users' input.
+- **Test devices.** Only the test creates devices and writes synthetic input through `/dev/uinput`. Run it on an isolated, disposable Linux host with no interactive desktop. The application does not need write access to uinput.
+- **Reports.** Include PHP, kernel, libevdev and extension versions, the device type and a synthetic reproduction where possible.

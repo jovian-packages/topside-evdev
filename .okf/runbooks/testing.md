@@ -1,24 +1,47 @@
 ---
 type: Runbook
 title: Testing
-description: The feature test makes a keyboard, a mouse and a game controller with uinput, which needs root; a workbench with path repositories to topside and the framework; fnk and gamingpc.
+description: Test machine input on virtual Linux devices with published Topside dependencies.
 resource: tests/
 tags: [evdev, pest, uinput]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-12-15T02:00:00Z }
+generated: { by: codex, at: 2026-12-21T16:27:16+00:00 }
 sources:
   - id: test
     resource: tests/Feature/EvdevInputTest.php
     title: EvdevInputTest
 ---
 
-# Steps
+# Linux workbench
 
-* `EvdevInputTest` makes its devices with `libevdev_uinput_create_from_device()`: two keyboards, a mouse with a fine wheel, and a controller with sticks, triggers and a hat. It writes to them with `libevdev_uinput_write_event()` and reads the mail and state topside's Input posts. It holds W on both keyboards and unplugs the second with W down, and takes the controller away. The devices are real devices of the machine while the test runs, so a desktop session there hears them: its focused window is typed a shifted A and a held W, and its pointer moves 10 by 5, clicks the left button where it lands and scrolls one notch.[^test]
-* CI stops before Pest when the runner has no `/dev/uinput` after `modprobe uinput`, so a suite that would only skip fails instead.
-* `/dev/uinput` is root's on the test machines, so the file runs under `sudo` and skips where `/dev/uinput` is not writable, as ext-evdev's own uinput test does.
-* Workbench, never the repo root: ship the package, `venusian/topside` and `venusian/framework` in that layout, packed with `COPYFILE_DISABLE=1`; there, a throwaway `composer.run.json` with the `venusian*` and `ext-*` constraints set to `*` and path repositories to the two; `composer install` as the user; then `sudo <zts php> -d memory_limit=256M vendor/bin/pest tests/Feature/EvdevInputTest.php`.
-* fnk (Debian trixie, libevdev 1.13.4, PHP 8.4 ZTS at `/usr/local/bin/php`) and gamingpc (Ubuntu 24.04, libevdev 1.13.1, `/opt/php-8.4-zts/bin/php`): 1 passed, 24 assertions, 2026-12-14. As the user it skips.
-* After: delete the workbench.
+Use an isolated Linux VM with no interactive desktop. The test types Shift+A and W, moves the pointer, clicks and scrolls. A running desktop can receive these events. The test also creates a virtual controller. No physical input devices are required.
 
-[^test]: EvdevInputTest
+Install the matching 0.12.x evdev and posi extensions for the CLI, including libevdev 1.13 or newer. From the package root, copy only the test inputs. Resolve the published dependencies as your normal user.
+
+```bash
+workbench="$(mktemp -d)"
+cp -R composer.json src tests "$workbench/"
+cd "$workbench"
+php --ri posi
+php --ri evdev
+composer update --prefer-stable --no-interaction --no-progress
+```
+
+The test needs write access to `/dev/uinput` and read access to the resulting event nodes. On a disposable VM with root-only devices and trusted code, use the same PHP binary and module search path for the elevated test.
+
+```bash
+if [ ! -c /dev/uinput ]; then
+    sudo modprobe uinput
+    sudo udevadm settle
+fi
+sudo env "PHP_INI_SCAN_DIR=${PHP_INI_SCAN_DIR:-:}" "$(command -v php)" \
+    -d memory_limit=256M vendor/bin/pest --ci --fail-on-skipped --fail-on-empty-test-suite tests
+```
+
+The [feature test](../../tests/Feature/EvdevInputTest.php) registers Topside's input provider and the Evdev provider. It checks modifiers, key repeats and release across two keyboards, mouse movement, buttons and high-resolution scrolling, controller state and unplug events. Discard the workbench after the run.
+
+# CI
+
+[tests.yml](../../.github/workflows/tests.yml) builds both extensions on Ubuntu 24.04 for PHP 8.4, 8.5 and 8.6. It verifies module versions before Composer and native functions and writable uinput under sudo. A local skip indicates that the devices were never exercised. CI treats this as a failure.
+
+Each job checks for a successful default-branch push of the exact commit on pushes to main. An uncertain result runs the suite. Tag pushes do not run tests. Pull requests and manual runs always request fresh tests.

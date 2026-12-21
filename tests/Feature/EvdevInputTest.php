@@ -3,6 +3,7 @@
 use Psr\Log\AbstractLogger;
 use Surface\Input\Input;
 use Surface\Input\InputManager;
+use Surface\Input\InputServiceProvider;
 use Voyager\Config\Repository;
 use Voyager\IOPools\EventLoop;
 use Voyager\IOPools\LoopWaiter;
@@ -24,7 +25,7 @@ use Surface\Contracts\Input\Mail\GamepadDisconnected;
 use Surface\Contracts\Input\Mail\GamepadButtonPressed;
 use Voyager\IOPools\Waiter\StreamSelectWaiterBackend;
 use Voyager\IOPools\PromiseEngines\GuzzlePromiseEngine;
-use Jovian\Input\Evdev\EvdevInput;
+use Jovian\Input\Evdev\Providers\EvdevServiceProvider;
 
 /*
  * The whole path on devices the test makes with uinput, which only a user who may write /dev/uinput
@@ -78,7 +79,10 @@ function evdevWrite(libevdev_uinput $uinput, array ...$events): void
     foreach([...$events, ['EV_SYN', 'SYN_REPORT', 0]] as [$type, $code, $value])
     {
         $t = libevdev_event_type_from_name($type);
-        libevdev_uinput_write_event($uinput, $t, libevdev_event_code_from_name($t, $code), $value);
+        $status = libevdev_uinput_write_event($uinput, $t, libevdev_event_code_from_name($t, $code), $value);
+        if ($status !== 0) {
+            throw new RuntimeException("Failed to write {$code} to the test device ({$status}).");
+        }
     }
 }
 
@@ -133,13 +137,12 @@ it('reads a keyboard, a mouse and a game controller the machine has, and one tak
     $registry = new ResourceRegistry();
     $app->registerInstance('event-loop', test()->loop = new EventLoop($registry, new LoopWaiter($registry, new StreamSelectWaiterBackend(), 5_000_000), new GuzzlePromiseEngine()));
     test()->posted = [];
-    Input::make($app);
-    $app->registerSingleton(InputManager::class, fn () => new InputManager($app));
-    $app->make(InputManager::class)->extend('evdev', fn () => new EvdevInput($app));
+    $app->register(InputServiceProvider::class);
+    $app->register(EvdevServiceProvider::class);
 
     expect(Input::watchMachine())->toBeTrue()
         ->and(Input::open())->toBeTrue()
-        ->and(Input::textEntry('none', true))->toBeFalse();
+        ->and($app->make(InputManager::class)->driver('evdev')->textEntry(null, true))->toBeFalse();
 
     $node = basename(libevdev_uinput_get_devnode($pad[1]));
     $id = "evdev-{$node}";

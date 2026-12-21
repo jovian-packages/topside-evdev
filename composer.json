@@ -1,7 +1,7 @@
 {
     "name": "jovian/topside-evdev",
     "description": "Linux evdev for Venusian Topside's Input (A VenusianPHP Framework): the machine's own keyboards, mice and game controllers, read through libevdev with no window, display or session.",
-    "version": "0.11.6",
+    "version": "0.12.0",
     "type": "library",
     "keywords": [
         "framework",
@@ -14,7 +14,7 @@
         "gamepad"
     ],
     "license": "MIT",
-    "homepage": "https://venusian.projectsaturnstudios.com/ecosystem/jovian/topside-evdev/0.11.x",
+    "homepage": "https://venusian.projectsaturnstudios.com/ecosystem/jovian/topside-evdev/0.12.x",
     "support": {
         "issues": "https://github.com/jovian-packages/topside-evdev/issues",
         "source": "https://github.com/jovian-packages/topside-evdev"
@@ -27,18 +27,18 @@
     ],
     "require": {
         "php": "~8.4.27||^8.5.12",
-        "ext-evdev": "^0.11.0",
-        "ext-posi": "^0.11.1",
-        "venusian-surface/contracts": "^0.11.6",
-        "venusian-surface/input": "^0.11.6",
-        "venusian-voyager/contracts": "^0.11.2",
-        "venusian-voyager/io-pools": "^0.11.2",
-        "venusian-voyager/nuts-and-bolts": "^0.11.2"
+        "ext-evdev": "^0.12.0",
+        "ext-posi": "^0.12.0",
+        "venusian-surface/contracts": "^0.12.0",
+        "venusian-surface/input": "^0.12.0",
+        "venusian-voyager/contracts": "^0.12.0",
+        "venusian-voyager/io-pools": "^0.12.0",
+        "venusian-voyager/nuts-and-bolts": "^0.12.0"
     },
     "require-dev": {
-        "pestphp/pest": "^4",
-        "venusian/framework": "^0.11.2",
-        "venusian/topside": "^0.11.6"
+        "pestphp/pest": "^5",
+        "venusian/framework": "^0.12.0",
+        "venusian/topside": "^0.12.0"
     },
     "autoload": {
         "psr-4": {
@@ -58,7 +58,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.11.x-dev"
+            "dev-main": "0.12.x-dev"
         },
         "venusian": {
             "providers": [

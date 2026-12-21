@@ -1,41 +1,55 @@
 # jovian/topside-evdev
 
-Linux's input nodes for Venusian Topside's Input: the `evdev` input driver. It reads the machine's own keyboards, mice and game controllers through libevdev, with no window, display or session, so an application drawing straight to a framebuffer or a panel has its keys, its mouse and its pads.
+Read Linux keyboards, mice and game controllers through libevdev in a [Venusian Topside](https://github.com/VenusianPHP/topside) application. The `evdev` driver works without a window or display server, including on a framebuffer or panel.
 
 ## Requirements
 
-- Linux, PHP 8.4+.
-- [ext-evdev](https://github.com/php-io-extensions/evdev) 0.11 (libevdev 1.13) and [ext-posi](https://github.com/php-io-extensions/posi) 0.11.
-- Read access to `/dev/input/event*`: the user in the `input` group (`sudo usermod -aG input $USER`, then log in again). A node the user may not open is logged once, naming the node and the group.
+- Linux with PHP `~8.4.27 || ^8.5.12`, including PHP 8.6.
+- [ext-evdev](https://github.com/php-io-extensions/evdev) and [ext-posi](https://github.com/php-io-extensions/posi) `^0.12.0`, with libevdev 1.13 or newer.
+- Read access to the relevant `/dev/input/event*` nodes and their capabilities under `/sys/class/input`. Grant access only to the devices the application should read. See the [security policy](SECURITY.md) before enabling machine-wide input.
 
 ## Install
 
+With the [PHP IO Extensions APT repository](https://github.com/php-io-extensions/apt) configured, install both extensions for the PHP build that runs your application. This example uses PHP 8.4 NTS.
+
 ```bash
-composer require jovian/topside-evdev
+sudo apt install php8.4-evdev php8.4-posi
+php --ri evdev
+php --ri posi
 ```
 
-The provider adds `evdev` to topside's `InputManager`. Name it for the devices it reads in `config/input.php`:
+Install the Composer package in your Topside project once the release is available.
 
-```php
-'keyboard' => ['default' => 'evdev'],
-'pointer' => ['default' => 'evdev'],
-'gamepads' => ['default' => 'evdev'],
+```bash
+composer require jovian/topside-evdev:^0.12.0
+```
+
+## Config
+
+Venusian discovers [EvdevServiceProvider](src/Providers/EvdevServiceProvider.php) through Composer. The provider registers `evdev` with Topside's input manager on Linux when both extensions are loaded. Select only the devices you need in the application's environment.
+
+```dotenv
+INPUT_KEYBOARD=evdev
+INPUT_POINTER=evdev
+INPUT_GAMEPADS=evdev
 ```
 
 ## Usage
 
-Nothing changes in application code:
+In a windowless application, start watching once during setup. Read the state from your update loop as Topside processes events.
 
 ```php
 use Surface\Input\Input;
 use Surface\Contracts\Input\Key;
 use Surface\Contracts\Input\GamepadAxis;
 
-Input::watchMachine();                                   // an output with no window
+Input::watchMachine();
+
+// In the update loop
 
 if (Input::keyboard()?->held(Key::KEY_W)) { $this->forward(); }
 
-foreach (Input::gamepads() as $pad) {                     // 'evdev-event4' => a DualSense
+foreach (Input::gamepads() as $pad) {
     $this->steer($pad->axis(GamepadAxis::LEFT_X));
 }
 ```
@@ -54,7 +68,9 @@ With a window, the window's own library reads its keys; naming `evdev` for a dev
 
 ## Testing
 
-See [.okf/runbooks/testing.md](.okf/runbooks/testing.md). The test makes its own two keyboards, mouse and controller with uinput. They are real devices of the machine while it runs, so a desktop session there hears them too: its focused window is typed a shifted A and a held W, and its pointer moves, clicks the left button where it lands and scrolls one notch.
+Run the [feature test](tests/Feature/EvdevInputTest.php) on an isolated Linux runner. It creates two keyboards, a mouse and a controller through `/dev/uinput`. **A desktop session can receive the generated keystrokes, pointer movement, click and scroll.** The driver itself only reads input.
+
+The [testing runbook](.okf/runbooks/testing.md) covers the disposable checkout and required device permissions. [CI](.github/workflows/tests.yml) runs on Ubuntu 24.04 with PHP 8.4, 8.5 and 8.6. A missing extension, inaccessible device or skipped suite fails the job.
 
 ## License
 
